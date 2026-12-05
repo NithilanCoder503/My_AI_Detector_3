@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Teachable Machine Image Upload</title>
+</head>
+<body>
+  <h2>Upload an Image to Classify</h2>
+  <input type="file" id="imageUpload" accept="image/*" disabled />
+  <p id="status">Loading model...</p>
+  <img id="preview" style="max-width: 300px; display: none; margin-top: 10px;" />
+  <div id="label-container" style="margin-top: 10px;"></div>
+
+  <script type="text/javascript">
+    const possiblePaths = ["./my_model/", "./tm-my-image-model/", "./"];
+    let model, labelContainer, maxPredictions;
+
+    async function init() {
+      let lastError = "";
+      for (const path of possiblePaths) {
+        try {
+          model = await tmImage.load(path + "model.json", path + "metadata.json");
+          maxPredictions = model.getTotalClasses();
+
+          labelContainer = document.getElementById("label-container");
+          for (let i = 0; i < maxPredictions; i++) {
+            labelContainer.appendChild(document.createElement("div"));
+          }
+
+          document.getElementById("status").innerText = "Model ready! Choose an image:";
+          document.getElementById("imageUpload").disabled = false;
+          return;
+        } catch (error) {
+          lastError = error.message;
+        }
+      }
+      document.getElementById("status").innerText = "Could not find model.json: " + lastError;
+    }
+
+    document.getElementById("imageUpload").addEventListener("change", function(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = document.getElementById("preview");
+        img.src = e.target.result;
+        img.style.display = "block";
+        img.onload = async function() {
+          await predict(img);
+        };
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function predict(imageElement) {
+      const prediction = await model.predict(imageElement);
+      for (let i = 0; i < maxPredictions; i++) {
+        const classPrediction =
+          prediction[i].className + ": " + (prediction[i].probability * 100).toFixed(1) + "%";
+        labelContainer.childNodes[i].innerHTML = classPrediction;
+      }
+    }
+
+    const s1 = document.createElement('script');
+    s1.src = 'https://cdn.' + 'jsdelivr.net/npm/' + '@tensorflow/tfjs@latest/dist/tf.min.js';
+    document.head.appendChild(s1);
+
+    s1.onload = () => {
+      const s2 = document.createElement('script');
+      s2.src = 'https://cdn.' + 'jsdelivr.net/npm/' + '@teachablemachine/image@latest/dist/teachablemachine-image.min.js';
+      document.head.appendChild(s2);
+      s2.onload = () => init();
+    };
+  </script>
+</body>
+</html>
